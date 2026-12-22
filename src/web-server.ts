@@ -168,7 +168,18 @@ export async function buildWebServer(deps: WebServerDeps) {
   // With `true`, Fastify calls `server.closeAllConnections()` on close, which
   // destroys the SSE socket (and every other live connection) so `app.close()`
   // resolves promptly and the entrypoint can exit.
-  const app = Fastify({ logger: false, forceCloseConnections: true });
+  const app = Fastify({
+    logger: false,
+    forceCloseConnections: true,
+    // TSP 1.0 relationship keys are LONG-FORM `did:peer:4` VIDs (≈1–7 KB by
+    // design — the whole self-resolving document). Several routes (ceremony,
+    // messages, chat) address a peer by that key in the URL path, so Fastify's
+    // default `maxParamLength` (100) answered 414 `FST_ERR_MAX_PARAM_LENGTH` for
+    // every one of them — the UI read it as "HTTP 414". 12 KB clears the
+    // longest real key (the utility server's ~7.3 KB encoded contact DID) and
+    // stays under Node's own request-line ceiling (`maxHeaderSize`, 16 KB).
+    maxParamLength: 12_000,
+  });
 
   // Serve static files from the web/ directory
   await app.register(fastifyStatic, {
