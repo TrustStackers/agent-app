@@ -7,6 +7,10 @@
     "target": "ES2022",
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    // Resolve @p2p-trust-stack/* through its "development" export condition, so
+    // typecheck reads the WIP TypeScript source instead of a stale dist/*.d.ts
+    // built from the published package.
+    "customConditions": ["development"],
     "lib": ["ES2022", "DOM"],
     // TypeScript 6 defaults `types` to [], so @types/node is not auto-included.
     // Without this, every `node:` builtin import reports "Cannot find name 'node:fs'".
