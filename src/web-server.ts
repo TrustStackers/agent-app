@@ -1497,8 +1497,20 @@ export async function buildWebServer(deps: WebServerDeps) {
       // locally, so the mutation wording ("your change has been kept locally and
       // will be sent automatically once the connection is back") was both wrong
       // and actively misleading — it implied the join would complete by itself.
+      //
+      // The layer wording names the failed HOP, never the cause, so a domain error
+      // carrying a specific reason (a server that advertises no self-resolving
+      // contact VID, an OOBI that will not decode) used to be swallowed whole and
+      // reported as a generic "could not be reached" — which reads as "retry" when
+      // the truth may be "this can never work until the server is fixed".
+      const detail = typeof err?.message === 'string' ? err.message.trim() : '';
+      console.error(`[web-server:vtns/connect] join "${vtnKey}" failed: ${detail || String(err)}`);
       const reason = await utilityServerUnavailable(deps, `join the VTN "${vtnKey}"`, 'connection');
-      return reply.code(503).send({ error: { message: reason } });
+      const generic = `Utility server not connected — cannot join the VTN "${vtnKey}".`;
+      const cause = detail && detail !== generic ? detail : '';
+      return reply.code(503).send({
+        error: { message: cause ? `${reason} (${cause})` : reason, ...(detail ? { detail } : {}) },
+      });
     }
   });
 
