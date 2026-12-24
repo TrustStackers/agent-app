@@ -516,6 +516,16 @@ async function submitForm() {
 // A namespace VTN is labelled by its NAMESPACE (`p2pts`) — the value the operator
 // configured and the one agents address in `vta:<namespace>:<name>` — with the VTN's own
 // name appended only when it differs.
+// The parent-VTN list's server leg (`namespace_info`) is a query to the utility
+// server over TSP and can only answer once the agent's link is up. The page can
+// open a moment before that (just after login, or after a transient link drop),
+// and when it does the picker would otherwise stay stuck on "None — standalone
+// VTC" for the life of the page. Retry briefly until the VTN list arrives.
+var PARENT_VTN_RETRY_MS = 1500;
+var PARENT_VTN_MAX_ATTEMPTS = 20;   // ~30 s
+var parentVtnRetryTimer = null;
+var parentVtnAttempts = 0;
+
 async function loadParentVtns() {
   var el = $('parent-vtn');
   if (!el) return;
@@ -528,6 +538,7 @@ async function loadParentVtns() {
       vtns = (communities || []).filter(function(c) { return c.role === 'vtn'; });
     } catch (e2) { vtns = []; }
   }
+  var previouslySelected = el.value;
   el.innerHTML = '<option value="">None — standalone VTC</option>' +
     (vtns || []).map(function(v) {
       var id = v.uuid || v.did || '';
@@ -537,6 +548,18 @@ async function loadParentVtns() {
         : (v.name || '(unnamed VTN)');
       return '<option value="' + esc(id) + '">' + esc(label) + '</option>';
     }).join('');
+  if (previouslySelected) el.value = previouslySelected;
+
+  var hasAny = (vtns || []).some(function(v) { return v && (v.uuid || v.did); });
+  if (hasAny) {
+    parentVtnAttempts = 0;
+    return;
+  }
+  if (parentVtnAttempts < PARENT_VTN_MAX_ATTEMPTS) {
+    parentVtnAttempts++;
+    if (parentVtnRetryTimer) clearTimeout(parentVtnRetryTimer);
+    parentVtnRetryTimer = setTimeout(loadParentVtns, PARENT_VTN_RETRY_MS);
+  }
 }
 
 // Name edits clear any stale availability verdict WITHOUT firing a network
